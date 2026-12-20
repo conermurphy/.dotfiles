@@ -12,7 +12,7 @@ return {
       { '<leader>5', hidden = true },
       { '<leader>f', group = 'Find' },
       { '<leader>g', group = 'Git' },
-      { '<leader>l', group = 'TS Tools' },
+      { '<leader>l', group = 'TypeScript' },
       { '<leader>s', group = 'Spelling' },
       { '<leader>t', group = 'Test' },
     })

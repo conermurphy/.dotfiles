@@ -1,51 +1,5 @@
 return {
   {
-    'pmizio/typescript-tools.nvim',
-    dependencies = { 'nvim-lua/plenary.nvim' },
-    opts = {
-      settings = {
-        expose_as_code_action = 'all',
-      },
-    },
-    ft = { 'typescript', 'javascript', 'typescriptreact', 'javascriptreact' },
-    config = function()
-      require('typescript-tools').setup({
-        on_attach = function(event)
-          local map = function(keys, func, desc)
-            vim.keymap.set(
-              'n',
-              keys,
-              func,
-              { buffer = event.buf, desc = 'LSP: ' .. desc }
-            )
-          end
-
-          map('<leader>lr', ':LspRestart<CR>', 'Restart LSP server')
-
-          map(
-            '<leader>la',
-            ':TSToolsAddMissingImports<CR>',
-            'Add Missing Imports'
-          )
-
-          map(
-            '<leader>ls',
-            ':TSToolsRemoveUnused<CR>',
-            'Remove Unused Statements'
-          )
-
-          map('<leader>lo', ':TSToolsOrganizeImports<CR>', 'Organise Imports')
-
-          map(
-            '<leader>li',
-            ':TSToolsRemoveUnusedImports<CR>',
-            'Remove Unused Imports'
-          )
-        end,
-      })
-    end,
-  },
-  {
     'neovim/nvim-lspconfig',
     dependencies = {
       'williamboman/mason.nvim',
@@ -90,6 +44,37 @@ return {
           -- WARN: This is not Goto Definition, this is Goto Declaration.
           --  For example, in C this would take you to the header
           map('gD', fzf.lsp_declarations, '[G]oto [D]eclaration')
+
+          -- TypeScript specific keymaps
+          local client = vim.lsp.get_client_by_id(event.data.client_id)
+          if client and client.name == 'tsc' then
+            local source_action = function(kind)
+              return function()
+                vim.lsp.buf.code_action({
+                  context = { only = { kind }, diagnostics = {} },
+                  apply = true,
+                })
+              end
+            end
+
+            map(
+              '<leader>lo',
+              source_action('source.organizeImports'),
+              'Organise Imports'
+            )
+
+            map(
+              '<leader>li',
+              source_action('source.removeUnusedImports'),
+              'Remove Unused Imports'
+            )
+
+            map('<leader>lr', function()
+              -- Newer Neovim versions replace :LspRestart with the built-in :lsp
+              local has_lsp_cmd = vim.fn.exists(':lsp') == 2
+              vim.cmd(has_lsp_cmd and 'lsp restart tsc' or 'LspRestart tsc')
+            end, 'Restart LSP server')
+          end
         end,
       })
 
@@ -120,7 +105,15 @@ return {
 
         -- TailwindCSS
         tailwindcss = {},
+
+        -- TypeScript (native server, requires TS 7+)
+        tsc = {},
       }
+
+      vim.lsp.config('*', { capabilities = capabilities })
+      for name, config in pairs(servers) do
+        vim.lsp.config(name, config)
+      end
 
       require('mason').setup()
 
@@ -129,28 +122,6 @@ return {
       require('mason-lspconfig').setup({
         ensure_installed = ensure_installed,
         automatic_installation = false,
-        handlers = {
-          function(server_name)
-            -- NOTE: We don't want mason-lspconfig to autosetup tsserver for us
-            -- this is because we use pmizio/typescript-tools.nvim instead
-            if server_name == 'ts_ls' then
-              return
-            end
-
-            local server = servers[server_name] or {}
-            require('lspconfig')[server_name].setup({
-              cmd = server.cmd,
-              settings = server.settings,
-              filetypes = server.filetypes,
-              capabilities = vim.tbl_deep_extend(
-                'force',
-                {},
-                capabilities,
-                server.capabilities or {}
-              ),
-            })
-          end,
-        },
       })
     end,
   },
